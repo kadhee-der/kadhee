@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kadhee-der.github.io/kadhee/sitemap.xml
