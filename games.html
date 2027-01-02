@@ -11,15 +11,22 @@ function memory(){grid(4);const p=Math.min(3+level,12),max=Math.max(p*2,p*3-leve
 const a=['💼','⚖️','🔍','💻','🎨','🔒','📊','🐕','📱','📷','🔑','🌍'].slice(0,p);const d=[...a,...a];for(let i=d.length-1;i>0;i--){const j=rnd(i+1);[d[i],d[j]]=[d[j],d[i]]}
 const status=()=>say(`Level ${level} · Moves left: ${max-moves}`);status();
 d.forEach(v=>{const b=btn(B,'?',()=>{if(open.length>1||b.textContent!=='?'||moves>=max)return;b.textContent=v;open.push(b);if(open.length<2)return;moves++;status();const[x,y]=open;if(x.textContent===y.textContent){open=[];if(++found===p)return next('Level cleared!')}else timer=setTimeout(()=>{x.textContent=y.textContent='?';open=[]},700);if(moves>=max&&found<p)say('Out of moves. Tap Restart.')})})}
-function blocks(){grid(8);const S=[[[0,0]],[[0,0],[1,0]],[[0,0],[0,1]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[1,1]]];
-let f=Array(64).fill(0),score=0,sel=0,hand=[];const goal=60+level*40;for(let i=0;i<Math.min(level*2,20);i++)f[rnd(64)]=1;
-const row=document.createElement('div');row.style.gridColumn='1/-1';const cells=f.map((_,i)=>btn(B,'',()=>place(i)));B.append(row);
+function blocks(){grid(8);const S=[[[0,0]],[[0,0],[1,0]],[[0,0],[0,1]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[1,1]],[[0,0],[1,0],[2,0],[3,0]]],C=['#e4572e','#17bebb','#ffc914','#76b041','#a06cd5'];
+let f=Array(64).fill(0),score=0,hand=[],drag=null;const goal=60+level*40;for(let i=0;i<Math.min(level*2,20);i++)f[rnd(64)]='#667';
+const row=document.createElement('div');row.style.cssText='grid-column:1/-1;display:flex;justify-content:space-around;align-items:center;min-height:110px';const cells=f.map((_,i)=>btn(B,'',()=>{}));B.append(row);
 const fits=(s,i)=>s.every(([x,y])=>i%8+x<8&&i+y*8<64&&!f[i+x+y*8]);
-function draw(){cells.forEach((b,i)=>b.style.background=f[i]?'#f1c67b':'#223452');row.replaceChildren();hand.forEach((s,k)=>{const b=btn(row,'',()=>{sel=k;draw()});const w=Math.max(...s.map(p=>p[0]))+1,h=Math.max(...s.map(p=>p[1]))+1;let t='';for(let y=0;y<h;y++){for(let x=0;x<w;x++)t+=s.some(p=>p[0]==x&&p[1]==y)?'■':'□';t+='\n'}b.textContent=t;b.style.whiteSpace='pre';b.style.outline=k===sel?'3px solid #fff':''});say(`Level ${level} · Score ${score}/${goal}. Pick a shape, then tap where its top-left goes.`)}
-function place(i){const s=hand[sel];if(score>=goal||!s||!fits(s,i))return;s.forEach(([x,y])=>f[i+x+y*8]=1);score+=s.length;
-const full=[];for(let n=0;n<8;n++){const r=[...Array(8)].map((_,k)=>n*8+k),col=[...Array(8)].map((_,k)=>k*8+n);[r,col].forEach(l=>{if(l.every(j=>f[j]))full.push(l)})}full.flat().forEach(j=>f[j]=0);score+=full.length*20;
-hand.splice(sel,1);sel=0;if(!hand.length)deal();draw();if(score>=goal)return next('Level cleared!');if(!hand.some(h=>f.some((_,j)=>fits(h,j))))say('No space left. Tap Restart.')}
-function deal(){hand=[0,1,2].map(()=>S[rnd(S.length)])}deal();draw()}
+const paint=()=>cells.forEach((b,i)=>b.style.background=f[i]||'#223452');
+const status=t=>say(t||`Level ${level} · Score ${score}/${goal}. Drag a shape onto the board.`);
+const under=e=>cells.indexOf(document.elementFromPoint(e.clientX,e.clientY));
+function draw(){paint();row.replaceChildren(...hand.map((h,k)=>{const p=document.createElement('div');p.style.cssText='display:grid;grid-template-columns:repeat(4,18px);grid-auto-rows:18px;gap:2px;padding:8px;touch-action:none;cursor:grab';
+h.s.forEach(([x,y])=>{const q=document.createElement('i');q.style.cssText=`grid-column:${x+1};grid-row:${y+1};background:${h.c};border-radius:3px`;p.append(q)});
+p.onpointerdown=e=>{e.preventDefault();p.setPointerCapture(e.pointerId);drag=k};
+p.onpointermove=e=>{if(drag!==k)return;paint();const i=under(e);if(i>=0&&fits(h.s,i))h.s.forEach(([x,y])=>cells[i+x+y*8].style.background=h.c+'99')};
+p.onpointerup=e=>{if(drag!==k)return;drag=null;place(k,under(e))};p.onpointercancel=()=>{drag=null;paint()};return p}))}
+function place(k,i){const h=hand[k];if(score>=goal||i<0||!fits(h.s,i))return paint();h.s.forEach(([x,y])=>f[i+x+y*8]=h.c);score+=h.s.length;
+const full=[];for(let n=0;n<8;n++){const r=[...Array(8)].map((_,m)=>n*8+m),col=[...Array(8)].map((_,m)=>m*8+n);[r,col].forEach(l=>{if(l.every(j=>f[j]))full.push(l)})}full.flat().forEach(j=>f[j]=0);score+=full.length*full.length*10;
+hand.splice(k,1);if(!hand.length)deal();draw();if(score>=goal)return next('Level cleared!');if(!hand.some(h=>f.some((_,j)=>fits(h.s,j))))return say('No space left. Tap Restart.');status(full.length>1?`Combo x${full.length}! Score ${score}/${goal}`:'')}
+function deal(){hand=[0,1,2].map(()=>({s:S[rnd(S.length)],c:C[rnd(C.length)]}))}deal();draw();status()}
 const keys={};['L','J','R'].forEach(k=>{const b=$(k);b.onpointerdown=()=>keys[k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=0});
 function runner(){cv.height=200;const w=Math.min(30+level*3,60),near=Math.max(70-level*6,25);let p,pits;
 const reset=()=>{p={x:10,y:150,v:0};pits=[80,180,280].slice(0,Math.min(level,3)).map(x=>({x,open:0}))};reset();say(`Level ${level} · Reach the door. The floor can't be trusted.`);
@@ -27,20 +34,34 @@ const reset=()=>{p={x:10,y:150,v:0};pits=[80,180,280].slice(0,Math.min(level,3))
 const over=pits.some(t=>t.open&&p.x+7>t.x&&p.x+7<t.x+w);if(keys.J&&p.y===150&&!over)p.v=-8;p.v+=.45;p.y+=p.v;if(p.y>=150&&!over&&p.y<165){p.y=150;p.v=0}if(p.y>220)reset();
 c.clearRect(0,0,360,200);c.fillStyle='#899cb6';c.fillRect(0,170,360,30);pits.forEach(t=>t.open&&c.clearRect(t.x,170,w,30));c.fillStyle='#4caf50';c.fillRect(340,135,16,35);c.fillStyle='#f1c67b';c.fillRect(p.x,p.y,14,20);
 if(p.x>=336&&p.y===150)return next('Level cleared!');raf=requestAnimationFrame(loop)})()}
-function pool(){cv.height=480;const n=Math.min(2+level,10);let shots=Math.max(n+2,n*3-level),aim=null,done=0;
-const balls=[{x:180,y:380,vx:0,vy:0,cue:1}];for(let i=0,r=0;i<n;r++)for(let k=0;k<=r&&i<n;k++,i++)balls.push({x:180-r*11+k*22,y:150-r*20,vx:0,vy:0});
-const holes=[[14,14],[346,14],[10,240],[350,240],[14,466],[346,466]];const moving=()=>balls.some(b=>b.vx||b.vy);
+function pool(){cv.height=480;const COL=['#fff','#f4c20d','#1f5fd1','#d93025','#7b3fb5','#f47b20','#18864b','#8b1e2d','#111'];
+const balls=[{n:0,x:180,y:370,vx:0,vy:0}],order=[1,9,2,10,8,3,11,4,12,5,13,6,14,7,15];for(let r=0,i=0;r<5;r++)for(let k=0;k<=r;k++,i++)balls.push({n:order[i],x:180-r*10.1+k*20.2,y:150-r*17.6,vx:0,vy:0});
+const holes=[[14,14],[346,14],[10,240],[350,240],[14,466],[346,466]];let turn=0,aim=null,shot=false,first=null,potted=[],group=[null,null],over=false,wait=0,msg='Your break.';
+const kind=n=>n===8?'black':n<8?'solids':'stripes',moving=()=>balls.some(b=>b.vx||b.vy);
+const left=p=>balls.filter(b=>b.n&&group[p]&&kind(b.n)===group[p]).length;
+const legal=(n,p)=>!group[p]?n!==8:left(p)?kind(n)===group[p]:n===8;
+function hit(dx,dy,power){const q=balls.find(b=>!b.n),d=Math.hypot(dx,dy)||1;q.vx=dx/d*power;q.vy=dy/d*power;shot=true;first=null;potted=[];msg=''}
+function judge(){shot=false;const p=turn,o=1-p,eight=potted.includes(8),scratch=potted.includes(0),wasOn8=group[p]&&left(p)+potted.filter(n=>n&&kind(n)===group[p]).length===0;
+const foul=scratch||first===null||(wasOn8?first!==8:group[p]?kind(first)!==group[p]:first===8);
+if(scratch)balls.push({n:0,x:180,y:370,vx:0,vy:0});
+if(eight){over=true;const win=wasOn8&&!foul?p:o;msg=win===0?'You win! Next level is harder.':'Computer wins. Tap Restart.';if(win===0)timer=setTimeout(()=>{level++;run()},2500);return}
+const first_pot=potted.find(n=>n&&n!==8);if(!group[p]&&first_pot&&!foul){group[p]=kind(first_pot);group[o]=group[p]==='solids'?'stripes':'solids'}
+if(foul||!potted.some(n=>n&&kind(n)===group[p])){turn=o;msg=foul?'Foul!':''}}
+const clear=(a,b,skip)=>balls.every(t=>{if(!t.n||skip.includes(t))return true;const dx=b.x-a.x,dy=b.y-a.y,k=Math.max(0,Math.min(1,((t.x-a.x)*dx+(t.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(a.x+dx*k-t.x,a.y+dy*k-t.y)>19});
+function computer(){const q=balls.find(b=>!b.n);let best=null;balls.filter(b=>b.n&&legal(b.n,1)).forEach(t=>holes.forEach(([hx,hy])=>{const d=Math.hypot(hx-t.x,hy-t.y),g={x:t.x-(hx-t.x)/d*20,y:t.y-(hy-t.y)/d*20},d2=Math.hypot(g.x-q.x,g.y-q.y),cos=((g.x-q.x)*(hx-t.x)+(g.y-q.y)*(hy-t.y))/(d*d2||1);if(cos<.25)return;const score=cos*500-d-d2-(clear(q,g,[t])?0:600)-(clear(t,{x:hx,y:hy},[t])?0:400);if(!best||score>best.score)best={score,g,power:Math.min(14,4+(d+d2)/55/cos)}}));
+const t=best?best.g:balls.find(b=>b.n&&legal(b.n,1)),err=(Math.random()-.5)*Math.max(.01,.09-level*.012),a=Math.atan2(t.y-q.y,t.x-q.x)+err;hit(Math.cos(a),Math.sin(a),best?best.power:9)}
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*360/r.width,y:(e.clientY-r.top)*480/r.height}};
-cv.onpointerdown=cv.onpointermove=e=>{if(e.buttons&&!moving()&&shots>0&&!done)aim=pos(e)};
-cv.onpointerup=()=>{if(!aim)return;const q=balls[0];q.vx=(q.x-aim.x)/10;q.vy=(q.y-aim.y)/10;const s=Math.hypot(q.vx,q.vy);if(s>14){q.vx*=14/s;q.vy*=14/s}shots--;aim=null};
-(function loop(){for(let step=0;step<4;step++){balls.forEach(b=>{b.x+=b.vx/4;b.y+=b.vy/4;if(b.x<10||b.x>350){b.vx*=-1;b.x=Math.min(350,Math.max(10,b.x))}if(b.y<10||b.y>470){b.vy*=-1;b.y=Math.min(470,Math.max(10,b.y))}});
-for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d&&d<20){const x=dx/d,y=dy/d,v=(a.vx-b.vx)*x+(a.vy-b.vy)*y;if(v>0){a.vx-=v*x;a.vy-=v*y;b.vx+=v*x;b.vy+=v*y}const o=(20-d)/2;a.x-=x*o;a.y-=y*o;b.x+=x*o;b.y+=y*o}}
-for(let i=balls.length-1;i>=0;i--){const b=balls[i];if(holes.some(([x,y])=>Math.hypot(b.x-x,b.y-y)<18)){if(b.cue)Object.assign(b,{x:180,y:380,vx:0,vy:0});else balls.splice(i,1)}}}
+cv.onpointerdown=cv.onpointermove=e=>{if(e.buttons&&turn===0&&!shot&&!over)aim=pos(e)};
+cv.onpointerup=()=>{if(!aim)return;const q=balls.find(b=>!b.n),dx=q.x-aim.x,dy=q.y-aim.y,d=Math.hypot(dx,dy);aim=null;if(d>8&&turn===0&&!shot)hit(dx,dy,Math.min(14,d/10))};
+(function loop(){for(let step=0;step<4;step++){balls.forEach(b=>{b.x+=b.vx/4;b.y+=b.vy/4;if(b.x<10||b.x>350){b.vx*=-.95;b.x=Math.min(350,Math.max(10,b.x))}if(b.y<10||b.y>470){b.vy*=-.95;b.y=Math.min(470,Math.max(10,b.y))}});
+for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d&&d<20){if(!a.n&&first===null)first=b.n;const x=dx/d,y=dy/d,v=(a.vx-b.vx)*x+(a.vy-b.vy)*y;if(v>0){a.vx-=v*x;a.vy-=v*y;b.vx+=v*x;b.vy+=v*y}const h=(20-d)/2;a.x-=x*h;a.y-=y*h;b.x+=x*h;b.y+=y*h}}
+for(let i=balls.length-1;i>=0;i--){const b=balls[i];if(holes.some(([x,y])=>Math.hypot(b.x-x,b.y-y)<18)){potted.push(b.n);balls.splice(i,1)}}}
 balls.forEach(b=>{b.vx*=.985;b.vy*=.985;if(Math.hypot(b.vx,b.vy)<.08)b.vx=b.vy=0});
-c.fillStyle='#17603a';c.fillRect(0,0,360,480);const dot=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()};holes.forEach(h=>dot(h[0],h[1],15,'#000'));balls.forEach(b=>dot(b.x,b.y,10,b.cue?'#fff':'#f1c67b'));
-if(aim){const q=balls[0];c.strokeStyle='#fff';c.beginPath();c.moveTo(q.x,q.y);c.lineTo(2*q.x-aim.x,2*q.y-aim.y);c.stroke()}
-say(`Level ${level} · Balls ${balls.length-1} · Shots ${shots}. Drag back from the white ball, then let go.`);
-if(balls.length===1){done=1;return next('Table cleared!')}if(!shots&&!moving())return say('Out of shots. Tap Restart.');raf=requestAnimationFrame(loop)})()}
+if(shot&&!moving())judge();if(turn===1&&!shot&&!over&&++wait>50){wait=0;computer()}
+c.fillStyle='#17603a';c.fillRect(0,0,360,480);const dot=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()};holes.forEach(h=>dot(h[0],h[1],15,'#000'));
+balls.forEach(b=>{const col=COL[b.n>8?b.n-8:b.n];dot(b.x,b.y,10,b.n>8?'#fff':col);if(b.n>8){c.fillStyle=col;c.fillRect(b.x-9,b.y-4,18,8)}if(b.n){dot(b.x,b.y,5,'#fff');c.fillStyle='#000';c.font='7px sans-serif';c.textAlign='center';c.fillText(b.n,b.x,b.y+2.5)}});
+if(aim){const q=balls.find(b=>!b.n);c.strokeStyle='#fff';c.beginPath();c.moveTo(q.x,q.y);c.lineTo(2*q.x-aim.x,2*q.y-aim.y);c.stroke()}
+say(`Level ${level} · ${msg} ${over?'':(turn?'Computer’s turn.':'Your turn.')} You: ${group[0]||'open table'}${group[0]&&!left(0)?' (pot the 8)':''}`);raf=requestAnimationFrame(loop)})()}
 function draughts(){grid(8);B.style.gap='0';let b=[...Array(64)].map((_,i)=>((i%8+(i>>3))%2)?(i<24?-1:i>39?1:0):0),sel=null,lock=false,turn=1;
 const cells=b.map((_,i)=>btn(B,'',()=>tap(i)));
 function moves(i){const v=b[i],out=[],x=i%8,y=i>>3;for(const dy of Math.abs(v)>1?[-1,1]:[-Math.sign(v)])for(const dx of[-1,1]){const at=k=>{const X=x+dx*k,Y=y+dy*k;return X>=0&&X<8&&Y>=0&&Y<8?Y*8+X:-1};const a=at(1),z=at(2);if(a<0)continue;if(!b[a])out.push({from:i,to:a});else if(b[a]*v<0&&z>=0&&!b[z])out.push({from:i,to:z,eat:a})}return out}
