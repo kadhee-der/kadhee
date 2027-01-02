@@ -126,7 +126,9 @@ trays();
 say(`Level ${level} · ${msg} ${over?'':(turn?'Computer’s turn.':'Your turn.')} You: ${group[0]||'open table'}${group[0]&&!left(0)?' (pot the 8)':''}`);raf=requestAnimationFrame(loop)})()}
 function draughts(){grid(8);B.style.cssText+=';gap:0;border:8px solid #3a2415;border-radius:12px;box-shadow:0 8px 20px #000a';let b=[...Array(64)].map((_,i)=>((i%8+(i>>3))%2)?(i<24?-1:i>39?1:0):0),sel=null,lock=false,turn=1;
 const cells=b.map((_,i)=>btn(B,'',()=>tap(i)));
-function moves(i){const v=b[i],out=[],x=i%8,y=i>>3;for(const dy of Math.abs(v)>1?[-1,1]:[-Math.sign(v)])for(const dx of[-1,1]){const at=k=>{const X=x+dx*k,Y=y+dy*k;return X>=0&&X<8&&Y>=0&&Y<8?Y*8+X:-1};const a=at(1),z=at(2);if(a<0)continue;if(!b[a])out.push({from:i,to:a});else if(b[a]*v<0&&z>=0&&!b[z])out.push({from:i,to:z,eat:a})}return out}
+function moves(i){const v=b[i],out=[],x=i%8,y=i>>3,king=Math.abs(v)>1;for(const dy of king?[-1,1]:[-Math.sign(v)])for(const dx of[-1,1]){let eat;for(let k=1;k<8;k++){const X=x+dx*k,Y=y+dy*k;if(X<0||X>7||Y<0||Y>7)break;const j=Y*8+X;
+if(!b[j]){if(eat!==undefined)out.push({from:i,to:j,eat});else if(king||k===1)out.push({from:i,to:j})}else{if(eat!==undefined||b[j]*v>0||(!king&&k>1))break;eat=j;continue}
+if(!king&&(eat===undefined||k>1))break}}return out}
 const all=s=>{const m=b.flatMap((v,i)=>v*s>0?moves(i):[]),e=m.filter(x=>x.eat!==undefined);return m};
 function draw(){const legal=turn===1?all(1).filter(m=>!lock||m.from===sel):[],targets=legal.filter(m=>m.from===sel).map(m=>m.to),ready=legal.map(m=>m.from);cells.forEach((el,i)=>{const v=b[i];el.style.borderRadius=0;el.style.background=i===sel?'#6b8f3a':((i%8+(i>>3))%2)?'#769656':'#eeeed2';el.innerHTML=v?`<span class="pc" style="background:radial-gradient(circle at 35% 30%,${v>0?'#fff,#bbb':'#666,#111'})">${Math.abs(v)>1?'♛':''}</span>`:targets.includes(i)?'<span class="dot"></span>':''});
 $('bar').innerHTML=`<div class="tray${turn===1?' on':''}"><b>You</b>Captured: ${12-b.filter(v=>v<0).length}</div><div class="tray${turn===-1?' on':''}"><b>Computer</b>Captured: ${12-b.filter(v=>v>0).length}</div>`}
