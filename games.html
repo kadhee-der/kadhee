@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Games | Kadhee Michael</title><link rel="icon" href="favicon.png">
+<style>body{margin:0 auto;max-width:420px;padding:14px;font-family:system-ui,Arial,sans-serif;background:#0b1424;color:#f3f6ff}a{color:#f1c67b}button{background:#f1c67b;color:#0c1424;border:0;border-radius:7px;padding:10px 12px;margin:3px;font-weight:700}.g{display:grid;gap:3px}.g button{margin:0;padding:0;aspect-ratio:1;font-size:1.5rem;min-width:0}canvas{width:100%;background:#18263d;border-radius:10px;touch-action:none}#pad button{padding:16px 26px;touch-action:none;user-select:none}[hidden]{display:none!important}</style></head><body>
+<a href="index.html">← Back to website</a><h1>Games</h1><div id="tabs"></div><h2 id="title"></h2><p id="info" role="status"></p><div id="board" class="g"></div><canvas id="cv" width="360" height="200"></canvas><div id="pad"><button id="L">◀</button><button id="J">Jump</button><button id="R">▶</button></div><button id="again">Restart this game</button>
+<script>
+const $=i=>document.getElementById(i),cv=$('cv'),c=cv.getContext('2d'),B=$('board');let timer,raf,cur=0,level=1;
+const say=t=>$('info').textContent=t,rnd=n=>Math.floor(Math.random()*n);
+function grid(cols){B.className='g';B.style.gridTemplateColumns=`repeat(${cols},1fr)`;B.replaceChildren()}
+function btn(parent,text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;parent.append(b);return b}
+function next(msg){say(msg);timer=setTimeout(()=>{level++;run()},1200)}
+function memory(){grid(4);const p=Math.min(3+level,12),max=Math.max(p*2,p*3-level);let open=[],moves=0,found=0;
+const a=['💼','⚖️','🔍','💻','🎨','🔒','📊','🐕','📱','📷','🔑','🌍'].slice(0,p);const d=[...a,...a];for(let i=d.length-1;i>0;i--){const j=rnd(i+1);[d[i],d[j]]=[d[j],d[i]]}
+const status=()=>say(`Level ${level} · Moves left: ${max-moves}`);status();
+d.forEach(v=>{const b=btn(B,'?',()=>{if(open.length>1||b.textContent!=='?'||moves>=max)return;b.textContent=v;open.push(b);if(open.length<2)return;moves++;status();const[x,y]=open;if(x.textContent===y.textContent){open=[];if(++found===p)return next('Level cleared!')}else timer=setTimeout(()=>{x.textContent=y.textContent='?';open=[]},700);if(moves>=max&&found<p)say('Out of moves. Tap Restart.')})})}
+function blocks(){grid(8);const S=[[[0,0]],[[0,0],[1,0]],[[0,0],[0,1]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[1,1]]];
+let f=Array(64).fill(0),score=0,sel=0,hand=[];const goal=60+level*40;for(let i=0;i<Math.min(level*2,20);i++)f[rnd(64)]=1;
+const row=document.createElement('div');row.style.gridColumn='1/-1';const cells=f.map((_,i)=>btn(B,'',()=>place(i)));B.append(row);
+const fits=(s,i)=>s.every(([x,y])=>i%8+x<8&&i+y*8<64&&!f[i+x+y*8]);
+function draw(){cells.forEach((b,i)=>b.style.background=f[i]?'#f1c67b':'#223452');row.replaceChildren();hand.forEach((s,k)=>{const b=btn(row,'',()=>{sel=k;draw()});const w=Math.max(...s.map(p=>p[0]))+1,h=Math.max(...s.map(p=>p[1]))+1;let t='';for(let y=0;y<h;y++){for(let x=0;x<w;x++)t+=s.some(p=>p[0]==x&&p[1]==y)?'■':'□';t+='\n'}b.textContent=t;b.style.whiteSpace='pre';b.style.outline=k===sel?'3px solid #fff':''});say(`Level ${level} · Score ${score}/${goal}. Pick a shape, then tap where its top-left goes.`)}
+function place(i){const s=hand[sel];if(score>=goal||!s||!fits(s,i))return;s.forEach(([x,y])=>f[i+x+y*8]=1);score+=s.length;
+const full=[];for(let n=0;n<8;n++){const r=[...Array(8)].map((_,k)=>n*8+k),col=[...Array(8)].map((_,k)=>k*8+n);[r,col].forEach(l=>{if(l.every(j=>f[j]))full.push(l)})}full.flat().forEach(j=>f[j]=0);score+=full.length*20;
+hand.splice(sel,1);sel=0;if(!hand.length)deal();draw();if(score>=goal)return next('Level cleared!');if(!hand.some(h=>f.some((_,j)=>fits(h,j))))say('No space left. Tap Restart.')}
+function deal(){hand=[0,1,2].map(()=>S[rnd(S.length)])}deal();draw()}
+const keys={};['L','J','R'].forEach(k=>{const b=$(k);b.onpointerdown=()=>keys[k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=0});
+function runner(){cv.height=200;const w=Math.min(30+level*3,60),near=Math.max(70-level*6,25);let p,pits;
+const reset=()=>{p={x:10,y:150,v:0};pits=[80,180,280].slice(0,Math.min(level,3)).map(x=>({x,open:0}))};reset();say(`Level ${level} · Reach the door. The floor can't be trusted.`);
+(function loop(){p.x=Math.max(0,p.x+((keys.R?1:0)-(keys.L?1:0))*2.5);pits.forEach(t=>{if(p.x+14>t.x-near)t.open=1});
+const over=pits.some(t=>t.open&&p.x+7>t.x&&p.x+7<t.x+w);if(keys.J&&p.y===150&&!over)p.v=-8;p.v+=.45;p.y+=p.v;if(p.y>=150&&!over&&p.y<165){p.y=150;p.v=0}if(p.y>220)reset();
+c.clearRect(0,0,360,200);c.fillStyle='#899cb6';c.fillRect(0,170,360,30);pits.forEach(t=>t.open&&c.clearRect(t.x,170,w,30));c.fillStyle='#4caf50';c.fillRect(340,135,16,35);c.fillStyle='#f1c67b';c.fillRect(p.x,p.y,14,20);
+if(p.x>=336&&p.y===150)return next('Level cleared!');raf=requestAnimationFrame(loop)})()}
+function pool(){cv.height=480;const n=Math.min(2+level,10);let shots=Math.max(n+2,n*3-level),aim=null,done=0;
+const balls=[{x:180,y:380,vx:0,vy:0,cue:1}];for(let i=0,r=0;i<n;r++)for(let k=0;k<=r&&i<n;k++,i++)balls.push({x:180-r*11+k*22,y:150-r*20,vx:0,vy:0});
+const holes=[[14,14],[346,14],[10,240],[350,240],[14,466],[346,466]];const moving=()=>balls.some(b=>b.vx||b.vy);
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*360/r.width,y:(e.clientY-r.top)*480/r.height}};
+cv.onpointerdown=cv.onpointermove=e=>{if(e.buttons&&!moving()&&shots>0&&!done)aim=pos(e)};
+cv.onpointerup=()=>{if(!aim)return;const q=balls[0];q.vx=(q.x-aim.x)/10;q.vy=(q.y-aim.y)/10;const s=Math.hypot(q.vx,q.vy);if(s>14){q.vx*=14/s;q.vy*=14/s}shots--;aim=null};
+(function loop(){for(let step=0;step<4;step++){balls.forEach(b=>{b.x+=b.vx/4;b.y+=b.vy/4;if(b.x<10||b.x>350){b.vx*=-1;b.x=Math.min(350,Math.max(10,b.x))}if(b.y<10||b.y>470){b.vy*=-1;b.y=Math.min(470,Math.max(10,b.y))}});
+for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d&&d<20){const x=dx/d,y=dy/d,v=(a.vx-b.vx)*x+(a.vy-b.vy)*y;if(v>0){a.vx-=v*x;a.vy-=v*y;b.vx+=v*x;b.vy+=v*y}const o=(20-d)/2;a.x-=x*o;a.y-=y*o;b.x+=x*o;b.y+=y*o}}
+for(let i=balls.length-1;i>=0;i--){const b=balls[i];if(holes.some(([x,y])=>Math.hypot(b.x-x,b.y-y)<18)){if(b.cue)Object.assign(b,{x:180,y:380,vx:0,vy:0});else balls.splice(i,1)}}}
+balls.forEach(b=>{b.vx*=.985;b.vy*=.985;if(Math.hypot(b.vx,b.vy)<.08)b.vx=b.vy=0});
+c.fillStyle='#17603a';c.fillRect(0,0,360,480);const dot=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()};holes.forEach(h=>dot(h[0],h[1],15,'#000'));balls.forEach(b=>dot(b.x,b.y,10,b.cue?'#fff':'#f1c67b'));
+if(aim){const q=balls[0];c.strokeStyle='#fff';c.beginPath();c.moveTo(q.x,q.y);c.lineTo(2*q.x-aim.x,2*q.y-aim.y);c.stroke()}
+say(`Level ${level} · Balls ${balls.length-1} · Shots ${shots}. Drag back from the white ball, then let go.`);
+if(balls.length===1){done=1;return next('Table cleared!')}if(!shots&&!moving())return say('Out of shots. Tap Restart.');raf=requestAnimationFrame(loop)})()}
+function draughts(){grid(8);B.style.gap='0';let b=[...Array(64)].map((_,i)=>((i%8+(i>>3))%2)?(i<24?-1:i>39?1:0):0),sel=null,lock=false,turn=1;
+const cells=b.map((_,i)=>btn(B,'',()=>tap(i)));
+function moves(i){const v=b[i],out=[],x=i%8,y=i>>3;for(const dy of Math.abs(v)>1?[-1,1]:[-Math.sign(v)])for(const dx of[-1,1]){const at=k=>{const X=x+dx*k,Y=y+dy*k;return X>=0&&X<8&&Y>=0&&Y<8?Y*8+X:-1};const a=at(1),z=at(2);if(a<0)continue;if(!b[a])out.push({from:i,to:a});else if(b[a]*v<0&&z>=0&&!b[z])out.push({from:i,to:z,eat:a})}return out}
+const all=s=>{const m=b.flatMap((v,i)=>v*s>0?moves(i):[]),e=m.filter(x=>x.eat!==undefined);return e.length?e:m};
+function draw(){cells.forEach((el,i)=>{const v=b[i];el.style.borderRadius=0;el.style.background=i===sel?'#4caf50':((i%8+(i>>3))%2)?'#8a5a36':'#f3e2c0';el.textContent=v?(v>0?'⚪':'⚫'):'';if(Math.abs(v)>1)el.textContent+='♛';el.style.fontSize=Math.abs(v)>1?'1rem':'1.5rem'})}
+function move(m){let v=b[m.from];b[m.from]=0;const king=Math.abs(v)===1&&(m.to<8||m.to>55);if(king)v*=2;b[m.to]=v;if(m.eat===undefined)return false;b[m.eat]=0;return !king&&moves(m.to).some(x=>x.eat!==undefined)}
+function tap(i){if(turn!==1)return;if(b[i]>0&&!lock){sel=i;return draw()}const m=all(1).find(x=>x.from===sel&&x.to===i);if(!m)return;if(move(m)){sel=m.to;lock=true;return draw()}sel=null;lock=false;turn=-1;draw();timer=setTimeout(computer,500)}
+function computer(){const m=all(-1);if(!m.length)return say('You win!');let k=m[rnd(m.length)];while(move(k))k=moves(k.to).find(x=>x.eat!==undefined),draw();turn=1;draw();if(!all(1).length)say('Computer wins. Tap Restart.')}
+say('You are white. Captures must be taken. Tap a piece, then a square.');draw()}
+const games=[['Memory match',memory],['Block fit',blocks],['Trap run',runner],['Pool table',pool],['Draughts',draughts]];
+function run(){clearTimeout(timer);cancelAnimationFrame(raf);cv.onpointerdown=cv.onpointermove=cv.onpointerup=null;const[name,fn]=games[cur];$('title').textContent=name;B.replaceChildren();B.hidden=cur===2||cur===3;cv.hidden=!B.hidden;$('pad').hidden=cur!==2;fn()}
+games.forEach(([name],i)=>btn($('tabs'),name,()=>{cur=i;level=1;run()}));$('again').onclick=run;run();
+</script></body></html>
